@@ -22,9 +22,11 @@ Rank 13 of 24 in the phylo Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How QuartetTurn works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot.*
 
-It starts from corrected pairwise distances and neighbor joining, using a farthest-first backbone with local neighbor-joining groups for larger taxon sets.
-Likelihood calculations use four discrete rate categories, an estimated reversible DNA model or a biochemical-group amino-acid model, and a bounded sample of alignment sites.
-Nearest-neighbor interchange moves compare alternative quartet arrangements, followed by branch-length optimization and Newick output.
+- Build neighbor joining from corrected distances, using a farthest-first backbone with local groups for larger sets
+- Use four rate categories on bounded site samples with estimated reversible DNA or biochemical-group amino-acid models
+- Compare alternative quartet arrangements with nearest-neighbor interchanges
+- Optimize branch lengths
+- Output Newick
 
 ## Design compared with established tools
 

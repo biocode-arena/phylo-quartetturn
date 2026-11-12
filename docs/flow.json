@@ -1,0 +1,773 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "QuartetTurn",
+  "category": "phylo",
+  "source": {
+    "files": [
+      "build.sh",
+      "run.sh",
+      "treebuild.cpp"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-11"
+  },
+  "inputs": [
+    {
+      "id": "alignment",
+      "label": "Alignment",
+      "format": "FASTA",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "tree",
+      "label": "Inferred tree",
+      "format": "Newick with branch lengths"
+    }
+  ],
+  "stages": [
+    {
+      "id": "encode",
+      "title": "Encode states and frequencies",
+      "detail": "Read DNA or protein states; treat other symbols as missing. Count states with one pseudocount each.",
+      "methods": [
+        "substitution_model/state_frequencies/state_frequency_estimation"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "alignment"
+      ],
+      "evidence": [
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            31,
+            31
+          ],
+          "snippet": "std::ifstream f(path);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            43,
+            43
+          ],
+          "snippet": "const string alpha=dna?\"ACGT\":\"ARNDCQEGHILKMFPSTWYV\";"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            44,
+            44
+          ],
+          "snippet": "a.x.resize((size_t)a.n*L,K);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            45,
+            45
+          ],
+          "snippet": "vector<uint64_t> cnt(K,1);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            51,
+            51
+          ],
+          "snippet": "a.freq[k]=(double)cnt[k]/tot;"
+        }
+      ]
+    },
+    {
+      "id": "distance",
+      "title": "Estimate pairwise distances",
+      "detail": "Correct mismatches by inverse powers; sample up to 3,072 sites, or 8,192 if length >10,000.",
+      "methods": [
+        "distance_estimation/pairwise_distance/pairwise_sequence_distance"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            132,
+            132
+          ],
+          "snippet": "Distancer D(A,A.L>10000?8192:3072);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            82,
+            82
+          ],
+          "snippet": "sites.push_back((size_t)j*a.L/take);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            86,
+            86
+          ],
+          "snippet": "if(a<A.K&&b<A.K){valid++;diff+=(a!=b);}"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            87,
+            87
+          ],
+          "snippet": "if(m<8)return 5.0; double p=(double)diff/m;"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            77,
+            77
+          ],
+          "snippet": "alpha(a.dna?1.5:.85)"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            89,
+            89
+          ],
+          "snippet": "d=.75*alpha*(std::pow(z,-1.0/alpha)-1.0);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            90,
+            90
+          ],
+          "snippet": "d=alpha*(std::pow(z,-1.0/alpha)-1.0);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            92,
+            92
+          ],
+          "snippet": "return std::min(8.0,std::max(1e-6,d));"
+        }
+      ]
+    },
+    {
+      "id": "group",
+      "title": "Group taxa around anchors",
+      "detail": "Choose 256–700 anchors farthest-first, targeting 4√n for n taxa; assign each taxon to its nearest anchor.",
+      "methods": [],
+      "condition": "If more than 1,200 taxa",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            134,
+            134
+          ],
+          "snippet": "int B=std::min(700,std::max(256,(int)(4*std::sqrt((double)n))));"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            142,
+            142
+          ],
+          "snippet": "int far=std::max_element(near.begin(),near.end())-near.begin();anchors.push_back(far);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            150,
+            150
+          ],
+          "snippet": "if(d<bd){bd=d;bj=j;}}owner[i]=bj;"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            153,
+            153
+          ],
+          "snippet": "groups[j].push_back(anchors[j]);"
+        }
+      ]
+    },
+    {
+      "id": "start",
+      "title": "Build the starting tree",
+      "detail": "Neighbor joining on ≤1,200 taxa; otherwise join backbone and local trees, then graft. Save the tree.",
+      "methods": [
+        "starting_tree/distance_based/neighbor_joining"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            133,
+            133
+          ],
+          "snippet": "if(n<=1200)return neighbor_join(all_taxa(n),D,threads);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            113,
+            113
+          ],
+          "snippet": "double q=(m-2)*at(u,v)-rows[u]-rows[v];"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            119,
+            119
+          ],
+          "snippet": "std::max(1e-6,.5*(at(u,z)+at(v,z)-at(u,v)))"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            155,
+            155
+          ],
+          "snippet": "Tree out=neighbor_join(anchors,D,threads);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            157,
+            157
+          ],
+          "snippet": "Tree loc=neighbor_join(groups[j],D,1);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            164,
+            164
+          ],
+          "snippet": "out.add_edge(x,parent,std::max(1e-5,plen));"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            305,
+            305
+          ],
+          "snippet": "Tree T=make_start(A,th);write_tree(argv[2],T,A);"
+        }
+      ]
+    },
+    {
+      "id": "rates",
+      "title": "Estimate site-rate variation",
+      "detail": "Use paired-leaf mismatch moments to select four equal-weight gamma rates; shape 0.4–3, fallback 0.7.",
+      "methods": [
+        "rate_heterogeneity/parametric_rate_distribution/discrete_gamma"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            172,
+            172
+          ],
+          "snippet": "estimate_rates();select_sites();"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            177,
+            177
+          ],
+          "snippet": "double rawAlpha=1,alpha=.7;if(used>2)"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            177,
+            177
+          ],
+          "snippet": "double mean=sum/used,var=sum2/used-mean*mean-noise/used;"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            178,
+            178
+          ],
+          "snippet": "const double shapes[8]={.4,.5,.7,1.,1.3,1.5,2.,3.};"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            180,
+            180
+          ],
+          "snippet": "rateValue[q]=grids[best][q];"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            255,
+            255
+          ],
+          "snippet": "score+=mx+std::log(sum*.25);"
+        }
+      ]
+    },
+    {
+      "id": "sites",
+      "title": "Select likelihood columns",
+      "detail": "Sample evenly spaced sites under work and memory limits; cap at 10,000 DNA or 8,192 protein columns.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            186,
+            186
+          ],
+          "snippet": "long long target= A.dna?260000000LL:320000000LL;"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            187,
+            187
+          ],
+          "snippet": "long long memS=5000000000LL/std::max(1LL,64LL*A.n*(K+1LL));"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            188,
+            188
+          ],
+          "snippet": "maxS=std::min(maxS,A.dna?10000:8192);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            190,
+            190
+          ],
+          "snippet": "sites.push_back((size_t)i*A.L/S);"
+        }
+      ]
+    },
+    {
+      "id": "dna",
+      "title": "Fit nucleotide exchange rates",
+      "detail": "Estimate six GTR rates from leaf-pair mismatches; use pseudocounts, shrinkage power 0.45 and mean rate 1.",
+      "methods": [
+        "substitution_model/nucleotide_model/general_time_reversible"
+      ],
+      "condition": "If DNA",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            172,
+            172
+          ],
+          "snippet": "if(A.dna)fit_gtr();else init_amino();"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            199,
+            199
+          ],
+          "snippet": "raw.push_back((cnt[i][j]+20.0*A.freq[i]*A.freq[j])/(A.freq[i]*A.freq[j]));"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            200,
+            200
+          ],
+          "snippet": "gm=std::exp(gm/6);double shrink=.45;"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            201,
+            201
+          ],
+          "snippet": "Q[i][j]=r*A.freq[j];Q[j][i]=r*A.freq[i];"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            203,
+            203
+          ],
+          "snippet": "for(int j=0;j<4;j++)Q[i][j]/=scale;"
+        }
+      ]
+    },
+    {
+      "id": "protein",
+      "title": "Set protein exchange groups",
+      "detail": "Use observed frequencies and five residue groups; set within-group exchange intensity to 1.5.",
+      "methods": [],
+      "condition": "If protein",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            172,
+            172
+          ],
+          "snippet": "if(A.dna)fit_gtr();else init_amino();"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            171,
+            171
+          ],
+          "snippet": "double aaWithin=1.5"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            219,
+            219
+          ],
+          "snippet": "const int g[20]={0,2,1,3,4,1,3,4,2,0,0,2,0,0,4,1,1,0,0,0};"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            219,
+            219
+          ],
+          "snippet": "gmass[g[i]]+=A.freq[i];"
+        }
+      ]
+    },
+    {
+      "id": "prune",
+      "title": "Compute subtree likelihoods",
+      "detail": "Felsenstein pruning caches scaled messages in both edge directions for each selected site and all four rates.",
+      "methods": [
+        "likelihood_evaluation/exact_evaluation/felsenstein_pruning"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            282,
+            282
+          ],
+          "snippet": "int nni_round(){messages();"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            229,
+            229
+          ],
+          "snippet": "msg.assign(vectors*K,0);logScale.assign(vectors,0);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            236,
+            236
+          ],
+          "snippet": "z*=base[(size_t)dir(we,w)*K+k];"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            238,
+            238
+          ],
+          "snippet": "x+=P[j*4+i]*tmp[i];"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            240,
+            240
+          ],
+          "snippet": "sbase[od]=(float)(inherited+std::log(mx));"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            242,
+            242
+          ],
+          "snippet": "send(u,parent[u],pedge[u]);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            243,
+            243
+          ],
+          "snippet": "if(parent[v]==u)send(u,v,e);"
+        }
+      ]
+    },
+    {
+      "id": "score",
+      "title": "Score local quartet swaps",
+      "detail": "Score three splits at five central lengths with cached subtrees fixed; propose swaps with gain >0.05.",
+      "methods": [
+        "likelihood_evaluation/approximate_evaluation/local_move_scoring"
+      ],
+      "condition": "If 4+ taxa",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            284,
+            284
+          ],
+          "snippet": "if(T.leaf[u]>=0||T.leaf[v]>=0||T.adj[u].size()!=3||T.adj[v].size()!=3)continue;"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            287,
+            287
+          ],
+          "snippet": "double lens[5]={std::max(1e-5,T.edges[e].len*.35)"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            288,
+            288
+          ],
+          "snippet": "double z0=quartet(a,ea,b,eb,c,ec,d,ed2,l);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            288,
+            288
+          ],
+          "snippet": "double z1=quartet(a,ea,c,ec,b,eb,d,ed2,l);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            288,
+            288
+          ],
+          "snippet": "double z2=quartet(a,ea,d,ed2,b,eb,c,ec,l);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            282,
+            282
+          ],
+          "snippet": "double minGain=.05;"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            289,
+            289
+          ],
+          "snippet": "T.edges[e].len=l0;if(s1>s0+minGain||s2>s0+minGain)"
+        }
+      ]
+    },
+    {
+      "id": "swap",
+      "title": "Apply compatible swaps",
+      "detail": "Apply swaps by gain, excluding marked nodes; caps: 3 (<200 taxa), 5 (≤1,200), otherwise 12 rounds.",
+      "methods": [
+        "topology_search/local_rearrangement/nni_hill_climbing"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            292,
+            292
+          ],
+          "snippet": "std::sort(cand.begin(),cand.end(),[](auto&a,auto&b){return a.gain>b.gain;});"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            294,
+            294
+          ],
+          "snippet": "if(used[u]||used[v]||used[a]||used[c])continue;used[u]=used[v]=used[a]=used[c]=1;"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            295,
+            295
+          ],
+          "snippet": "T.edges[m.edge].len=m.len;accepted++;"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            305,
+            305
+          ],
+          "snippet": "int rounds=A.n>1200?12:5;if(A.n<200)rounds=3;"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            305,
+            305
+          ],
+          "snippet": "int n=lk.nni_round();write_tree(argv[2],T,A);if(n==0)break;"
+        }
+      ]
+    },
+    {
+      "id": "finish",
+      "title": "Refine lengths and save tree",
+      "detail": "Refresh messages; score seven lengths per edge, apply choices together, and write Newick with all taxa.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            276,
+            276
+          ],
+          "snippet": "void optimize_edges(){messages();vector<double> best(E);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            278,
+            278
+          ],
+          "snippet": "ls[7]={std::max(1e-6,old*.15)"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            278,
+            278
+          ],
+          "snippet": "double q=edge_score(e,l);if(q>bs){bs=q;bl=l;}"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            279,
+            279
+          ],
+          "snippet": "for(int e=0;e<E;e++)T.edges[e].len=best[e];"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            305,
+            305
+          ],
+          "snippet": "lk.optimize_edges();write_tree(argv[2],T,A);"
+        },
+        {
+          "file": "treebuild.cpp",
+          "lines": [
+            302,
+            302
+          ],
+          "snippet": "o<<quote_name(A.names[t.leaf[u]]);"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "encode"
+    ],
+    [
+      "distance"
+    ],
+    [
+      "group"
+    ],
+    [
+      "start"
+    ],
+    [
+      "rates"
+    ],
+    [
+      "sites"
+    ],
+    [
+      "dna"
+    ],
+    [
+      "protein"
+    ],
+    [
+      "prune"
+    ],
+    [
+      "score"
+    ],
+    [
+      "swap"
+    ],
+    [
+      "finish"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 8,
+      "last_row": 10,
+      "label": "3/5/12 rounds; stop if no swaps"
+    }
+  ],
+  "bypass": []
+}

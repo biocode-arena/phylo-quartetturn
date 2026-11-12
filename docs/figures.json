@@ -1,0 +1,26 @@
+{
+  "flow_has_accent_key": false,
+  "flow_stage_count": 12,
+  "flow_stage_titles": [
+    "Encode states and frequencies",
+    "Estimate pairwise distances",
+    "Group taxa around anchors",
+    "Build the starting tree",
+    "Estimate site-rate variation",
+    "Select likelihood columns",
+    "Fit nucleotide exchange rates",
+    "Set protein exchange groups",
+    "Compute subtree likelihoods",
+    "Score local quartet swaps",
+    "Apply compatible swaps",
+    "Refine lengths and save tree"
+  ],
+  "tool": "QuartetTurn",
+  "category": "phylo",
+  "ontology_task": "phylo",
+  "feed_date": "2026-11-11",
+  "ontology_row_count": 26,
+  "tool_method_count": 8,
+  "ontology_outside_count": 0,
+  "ontology_alt": "QuartetTurn ranks 13 of 24 in phylo (Combined 74.2, SOTA baseline 82.4). It uses 8 ontology methods; 0 are outside the reference library."
+}
